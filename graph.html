@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>NexGenAgents — Codebase Graph</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/vis/4.21.0/vis.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/vis/4.21.0/vis.min.css"/>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#0d1117;font-family:'Segoe UI',-apple-system,monospace}
+  #graph{width:100vw;height:100vh}
+  #panel{position:fixed;top:12px;left:12px;background:#161b22;color:#c9d1d9;padding:14px 16px;border-radius:8px;border:1px solid #30363d;font-size:13px;max-width:300px;z-index:10}
+  #panel h2{color:#58a6ff;font-size:15px;margin-bottom:8px}
+  #stats{font-size:12px;color:#8b949e}
+  #detail{margin-top:10px;border-top:1px solid #30363d;padding-top:10px;font-size:12px;color:#8b949e;min-height:40px}
+  #search{position:fixed;top:12px;right:12px;background:#161b22;border:1px solid #30363d;color:#c9d1d9;padding:8px 12px;border-radius:6px;font-size:13px;width:220px;z-index:10}
+  #search:focus{outline:none;border-color:#58a6ff}
+  #legend{position:fixed;bottom:16px;left:12px;background:#161b22;border:1px solid #30363d;border-radius:8px;padding:12px;font-size:11px;color:#8b949e;z-index:10}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+  a{color:#58a6ff}
+</style>
+</head>
+<body>
+<div id="panel">
+  <h2>🌐 NexGenAgents Wiki Graph</h2>
+  <div id="stats"></div>
+  <div id="detail">Click a node to inspect</div>
+</div>
+<input id="search" placeholder="Search nodes…" oninput="doSearch(this.value)"/>
+<div id="graph"></div>
+<div id="legend"></div>
+<script>
+const COLORS={api:'#4E79A7',auth:'#E15759',domain:'#59A14F',utils:'#F28E2B',config:'#EDC948',infra:'#76B7B2',other:'#BAB0AC'};
+const LAYER_NAMES={api:'API routes',auth:'Auth',domain:'Domain runtime',utils:'Libraries / utilities',config:'Pages / shell',infra:'Persistence',other:'Builder & runtime UI'};
+
+const RAW_NODES = [{"id":"Agent","label":"Agent","layer":"domain","type":"core entity","file":"supabase/schema.sql","degree":4},{"id":"AgentForm","label":"AgentForm","layer":"other","type":"wizard component","file":"src/components/builder/agent-form.tsx","degree":4},{"id":"AgentRunAPI","label":"AgentRunAPI","layer":"api","type":"POST /api/agents/[id]/run","file":"src/app/api/agents/[id]/run/route.ts","degree":8},{"id":"ExportZipBuilder","label":"ExportZipBuilder","layer":"utils","type":"zip a Node project","file":"src/server/export.ts","degree":7},{"id":"LLMProvider","label":"LLMProvider","layer":"infra","type":"provider table","file":"supabase/schema.sql","degree":2},{"id":"MultiAgentRunAPI","label":"MultiAgentRunAPI","layer":"api","type":"POST /api/multi-agent/[id]/run","file":"src/app/api/multi-agent/[id]/run/route.ts","degree":8},{"id":"Tool","label":"Tool","layer":"infra","type":"tools table","file":"supabase/schema.sql","degree":1},{"id":"BuiltinTools","label":"BuiltinTools","layer":"utils","type":"http/web/calc tools","file":"src/lib/tools/builtins.ts","degree":3},{"id":"SupabaseClient","label":"SupabaseClient","layer":"auth","type":"browser Supabase client","file":"src/lib/supabase/client.ts","degree":5},{"id":"TestPlayground","label":"TestPlayground","layer":"other","type":"chat + trace","file":"src/components/builder/test-playground.tsx","degree":9},{"id":"ToolRegistry","label":"ToolRegistry","layer":"utils","type":"tool set builder","file":"src/lib/tools/registry.ts","degree":7},{"id":"AgentLogs","label":"AgentLogs","layer":"other","type":"run history page","file":"src/app/(app)/agents/[id]/logs/page.tsx","degree":2},{"id":"RLSSchema","label":"RLSSchema","layer":"infra","type":"Postgres schema + RLS","file":"supabase/schema.sql","degree":7},{"id":"SupabaseServer","label":"SupabaseServer","layer":"auth","type":"SSR + service-role clients","file":"src/lib/supabase/server.ts","degree":12},{"id":"AgentRuntime","label":"AgentRuntime","layer":"domain","type":"single-agent runner","file":"src/lib/runtime/agent.ts","degree":5},{"id":"Crypto","label":"Crypto","layer":"utils","type":"AES-256-GCM helpers","file":"src/lib/crypto.ts","degree":5},{"id":"LLMGateway","label":"LLMGateway","layer":"utils","type":"14-provider gateway","file":"src/lib/llm/gateway.ts","degree":4},{"id":"MultiAgentRuntime","label":"MultiAgentRuntime","layer":"domain","type":"orchestration patterns","file":"src/lib/runtime/multiagent.ts","degree":3},{"id":"AgentSystem","label":"AgentSystem","layer":"domain","type":"multi-agent composition","file":"supabase/schema.sql","degree":2},{"id":"SystemBuilder","label":"SystemBuilder","layer":"other","type":"multi-agent composer","file":"src/components/builder/system-builder.tsx","degree":2},{"id":"AgentsList","label":"AgentsList","layer":"config","type":"list of agents","file":"src/app/(app)/agents/page.tsx","degree":2},{"id":"AppLayout","label":"AppLayout","layer":"config","type":"authed shell","file":"src/app/(app)/layout.tsx","degree":2},{"id":"Dashboard","label":"Dashboard","layer":"config","type":"workspace home","file":"src/app/(app)/dashboard/page.tsx","degree":3},{"id":"ExportAPI","label":"ExportAPI","layer":"api","type":"GET /api/agents/[id]/export","file":"src/app/api/agents/[id]/export/route.ts","degree":2},{"id":"AuthMiddleware","label":"AuthMiddleware","layer":"auth","type":"Next.js middleware","file":"src/middleware.ts","degree":2},{"id":"Settings","label":"Settings","layer":"config","type":"account info","file":"src/app/(app)/settings/page.tsx","degree":1},{"id":"ToolForm","label":"ToolForm","layer":"other","type":"define HTTP tool","file":"src/components/builder/tool-form.tsx","degree":3},{"id":"ProvidersAPI","label":"ProvidersAPI","layer":"api","type":"POST /api/providers","file":"src/app/api/providers/route.ts","degree":3},{"id":"ProviderCatalog","label":"ProviderCatalog","layer":"utils","type":"static provider list","file":"src/lib/llm/catalog.ts","degree":5},{"id":"ProviderForm","label":"ProviderForm","layer":"other","type":"add provider form","file":"src/components/builder/provider-form.tsx","degree":4},{"id":"LoginPage","label":"LoginPage","layer":"auth","type":"page","file":"src/app/(auth)/login/page.tsx","degree":1},{"id":"SystemPlayground","label":"SystemPlayground","layer":"other","type":"multi-agent runner UI","file":"src/components/builder/system-playground.tsx","degree":3},{"id":"Run","label":"Run","layer":"infra","type":"runs table","file":"supabase/schema.sql","degree":1},{"id":"RunEvent","label":"RunEvent","layer":"infra","type":"run_events table","file":"supabase/schema.sql","degree":1},{"id":"SignupPage","label":"SignupPage","layer":"auth","type":"page","file":"src/app/(auth)/signup/page.tsx","degree":1}];
+const RAW_EDGES = [{"from":"Agent","to":"AgentForm"},{"from":"Agent","to":"AgentRunAPI"},{"from":"Agent","to":"ExportZipBuilder"},{"from":"Agent","to":"LLMProvider"},{"from":"Agent","to":"MultiAgentRunAPI"},{"from":"Agent","to":"Tool"},{"from":"AgentForm","to":"BuiltinTools"},{"from":"AgentForm","to":"SupabaseClient"},{"from":"AgentForm","to":"TestPlayground"},{"from":"AgentForm","to":"ToolRegistry"},{"from":"AgentLogs","to":"RLSSchema"},{"from":"AgentLogs","to":"SupabaseServer"},{"from":"AgentRunAPI","to":"Agent"},{"from":"AgentRunAPI","to":"AgentRuntime"},{"from":"AgentRunAPI","to":"Crypto"},{"from":"AgentRunAPI","to":"LLMProvider"},{"from":"AgentRunAPI","to":"RLSSchema"},{"from":"AgentRunAPI","to":"SupabaseServer"},{"from":"AgentRunAPI","to":"TestPlayground"},{"from":"AgentRuntime","to":"AgentRunAPI"},{"from":"AgentRuntime","to":"ExportZipBuilder"},{"from":"AgentRuntime","to":"LLMGateway"},{"from":"AgentRuntime","to":"MultiAgentRuntime"},{"from":"AgentRuntime","to":"RLSSchema"},{"from":"AgentRuntime","to":"TestPlayground"},{"from":"AgentRuntime","to":"ToolRegistry"},{"from":"AgentSystem","to":"Agent"},{"from":"AgentSystem","to":"MultiAgentRunAPI"},{"from":"AgentSystem","to":"MultiAgentRuntime"},{"from":"AgentSystem","to":"SystemBuilder"},{"from":"AgentsList","to":"AgentForm"},{"from":"AgentsList","to":"AppLayout"},{"from":"AgentsList","to":"Dashboard"},{"from":"AgentsList","to":"ExportAPI"},{"from":"AgentsList","to":"RLSSchema"},{"from":"AgentsList","to":"SupabaseServer"},{"from":"AgentsList","to":"TestPlayground"},{"from":"AppLayout","to":"AgentsList"},{"from":"AppLayout","to":"AuthMiddleware"},{"from":"AppLayout","to":"Dashboard"},{"from":"AppLayout","to":"Settings"},{"from":"AppLayout","to":"SupabaseServer"},{"from":"AppLayout","to":"TestPlayground"},{"from":"AuthMiddleware","to":"SupabaseServer"},{"from":"BuiltinTools","to":"AgentForm"},{"from":"BuiltinTools","to":"ExportZipBuilder"},{"from":"BuiltinTools","to":"ToolForm"},{"from":"BuiltinTools","to":"ToolRegistry"},{"from":"Crypto","to":"AgentRunAPI"},{"from":"Crypto","to":"MultiAgentRunAPI"},{"from":"Crypto","to":"ProvidersAPI"},{"from":"Dashboard","to":"AppLayout"},{"from":"Dashboard","to":"RLSSchema"},{"from":"Dashboard","to":"SupabaseServer"},{"from":"ExportAPI","to":"AgentsList"},{"from":"ExportAPI","to":"ExportZipBuilder"},{"from":"ExportAPI","to":"SupabaseServer"},{"from":"ExportZipBuilder","to":"AgentRuntime"},{"from":"ExportZipBuilder","to":"BuiltinTools"},{"from":"ExportZipBuilder","to":"ExportAPI"},{"from":"ExportZipBuilder","to":"LLMGateway"},{"from":"ExportZipBuilder","to":"ToolRegistry"},{"from":"LLMGateway","to":"AgentRuntime"},{"from":"LLMGateway","to":"ExportZipBuilder"},{"from":"LLMGateway","to":"ProviderCatalog"},{"from":"LLMProvider","to":"Agent"},{"from":"LLMProvider","to":"Crypto"},{"from":"LLMProvider","to":"LLMGateway"},{"from":"LLMProvider","to":"ProviderCatalog"},{"from":"LLMProvider","to":"ProviderForm"},{"from":"LLMProvider","to":"ProvidersAPI"},{"from":"LoginPage","to":"SupabaseClient"},{"from":"MultiAgentRunAPI","to":"AgentRunAPI"},{"from":"MultiAgentRunAPI","to":"AgentSystem"},{"from":"MultiAgentRunAPI","to":"Crypto"},{"from":"MultiAgentRunAPI","to":"MultiAgentRuntime"},{"from":"MultiAgentRunAPI","to":"RLSSchema"},{"from":"MultiAgentRunAPI","to":"SupabaseServer"},{"from":"MultiAgentRunAPI","to":"SystemPlayground"},{"from":"MultiAgentRunAPI","to":"TestPlayground"},{"from":"MultiAgentRuntime","to":"AgentRuntime"},{"from":"MultiAgentRuntime","to":"MultiAgentRunAPI"},{"from":"MultiAgentRuntime","to":"ProviderCatalog"},{"from":"MultiAgentRuntime","to":"SystemPlayground"},{"from":"MultiAgentRuntime","to":"ToolRegistry"},{"from":"ProviderCatalog","to":"LLMGateway"},{"from":"ProviderCatalog","to":"ProviderForm"},{"from":"ProviderForm","to":"Crypto"},{"from":"ProviderForm","to":"ProviderCatalog"},{"from":"ProviderForm","to":"ProvidersAPI"},{"from":"ProvidersAPI","to":"Crypto"},{"from":"ProvidersAPI","to":"ProviderCatalog"},{"from":"ProvidersAPI","to":"ProviderForm"},{"from":"ProvidersAPI","to":"SupabaseServer"},{"from":"RLSSchema","to":"ExportZipBuilder"},{"from":"RLSSchema","to":"SupabaseServer"},{"from":"Run","to":"Agent"},{"from":"Run","to":"AgentLogs"},{"from":"Run","to":"AgentRunAPI"},{"from":"Run","to":"AgentSystem"},{"from":"Run","to":"Dashboard"},{"from":"Run","to":"MultiAgentRunAPI"},{"from":"Run","to":"RunEvent"},{"from":"RunEvent","to":"AgentLogs"},{"from":"RunEvent","to":"AgentRunAPI"},{"from":"RunEvent","to":"MultiAgentRunAPI"},{"from":"RunEvent","to":"Run"},{"from":"RunEvent","to":"SystemPlayground"},{"from":"RunEvent","to":"TestPlayground"},{"from":"Settings","to":"SupabaseServer"},{"from":"SignupPage","to":"RLSSchema"},{"from":"SignupPage","to":"SupabaseClient"},{"from":"SupabaseClient","to":"AgentForm"},{"from":"SupabaseClient","to":"LoginPage"},{"from":"SupabaseClient","to":"ProviderForm"},{"from":"SupabaseClient","to":"SignupPage"},{"from":"SupabaseClient","to":"SupabaseServer"},{"from":"SupabaseClient","to":"SystemBuilder"},{"from":"SupabaseClient","to":"TestPlayground"},{"from":"SupabaseClient","to":"ToolForm"},{"from":"SupabaseServer","to":"AgentRunAPI"},{"from":"SupabaseServer","to":"AuthMiddleware"},{"from":"SupabaseServer","to":"MultiAgentRunAPI"},{"from":"SystemBuilder","to":"SupabaseClient"},{"from":"SystemPlayground","to":"MultiAgentRunAPI"},{"from":"SystemPlayground","to":"TestPlayground"},{"from":"TestPlayground","to":"AgentRunAPI"},{"from":"Tool","to":"ToolForm"},{"from":"Tool","to":"ToolRegistry"},{"from":"ToolForm","to":"SupabaseClient"},{"from":"ToolForm","to":"ToolRegistry"},{"from":"ToolRegistry","to":"AgentRuntime"},{"from":"ToolRegistry","to":"BuiltinTools"},{"from":"ToolRegistry","to":"ExportZipBuilder"}];
+
+const layers=[...new Set(RAW_NODES.map(n=>n.layer||'other'))];
+document.getElementById('legend').innerHTML=
+  layers.map(l=>'<div style="margin:3px 0"><span class="dot" style="background:'+(COLORS[l]||COLORS.other)+'"></span>'+(LAYER_NAMES[l]||l)+'</div>').join('');
+document.getElementById('stats').innerHTML=
+  RAW_NODES.length+' nodes · '+RAW_EDGES.length+' edges';
+
+const nodes=new vis.DataSet(RAW_NODES.map(n=>({
+  id:n.id, label:n.label,
+  title:'<b>'+n.label+'</b><br><i>'+(n.type||'')+'</i><br>'+(n.file||''),
+  color:{background:COLORS[n.layer]||COLORS.other,border:'#1a1a2e',highlight:{background:'#FFD700',border:'#1a1a2e'}},
+  size:Math.max(10,(n.degree||1)*5),
+  font:{color:'#fff',size:n.degree>3?14:12},
+  borderWidth:n.degree>4?3:1,
+})));
+const edges=new vis.DataSet(RAW_EDGES.map((e,i)=>({
+  id:i,from:e.from,to:e.to,arrows:'to',
+  color:{color:'#333',opacity:0.7},
+  smooth:{type:'continuous',roundness:0.3},
+})));
+
+const net=new vis.Network(document.getElementById('graph'),{nodes,edges},{
+  physics:{solver:'forceAtlas2Based',
+    forceAtlas2Based:{gravitationalConstant:-55,springLength:140,damping:0.5},
+    stabilization:{iterations:300}},
+  interaction:{hover:true,keyboard:true,tooltipDelay:150}
+});
+net.on('click',p=>{
+  if(!p.nodes.length)return;
+  const n=RAW_NODES.find(x=>x.id===p.nodes[0]);
+  document.getElementById('detail').innerHTML=
+    '<b style="color:#c9d1d9">'+n.label+'</b><br>'+
+    '<span style="color:#58a6ff">'+(n.type||'')+'</span><br>'+
+    '<span style="color:#8b949e">'+(n.file||'')+'</span><br>'+
+    '<span style="color:#8b949e">degree: '+n.degree+'</span><br>'+
+    '<a href="wiki/pages/'+n.label+'.md" target="_blank">→ open wiki page</a>';
+});
+function doSearch(q){
+  if(!q){nodes.update(RAW_NODES.map(n=>({id:n.id,hidden:false})));return;}
+  nodes.update(RAW_NODES.map(n=>({id:n.id,hidden:!n.label.toLowerCase().includes(q.toLowerCase())})));
+}
+</script>
+</body>
+</html>
